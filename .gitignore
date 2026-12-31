@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+
+# 运行期目录：配置纳入版本管理，模型 / vendor / 应用专用 venv 忽略
+runtime/models/
+runtime/vendor/
+runtime/.venv-*/
+runtime/.local/
+runtime/.tmp/
+
+# OS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# 运行时产物
+*.profraw
+
+# 运行期目录（runtime/.tmp：缓存、临时文件与作业产物；作业产物退出时清理）
+
+# 项目本地记忆（仅本机，不纳入 git）
+/memory/
+
+# Reasonix 工具目录
+.reasonix/
+
+# 用户参考目录（MOSS 项目副本，仅参考不进仓库）
+MOSS-Transcribe-Diarize-link-folder/
+**/MOSS-Transcribe-Diarize-link-folder/
+
+# 本地测试素材（不进仓库）
+for test/
+
+# Rust 前端构建产物
+src/ui/target/
+
+# 构建产物（python3 setup.py 生成）
+/apps/

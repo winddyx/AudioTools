@@ -1,0 +1,80 @@
+{
+  "id": "voxcpm",
+  "title": "VoxCPM",
+  "subtitle": "VoxCPM2 零样本语音克隆",
+  "kind": "clone",
+  "description": "参考音频与文本交给 VoxCPM2，用参考音色朗读目标文本，支持 30 种语言与 9 种中文方言，48kHz 输出；语言由模型自动判断，可在待合成文本开头用括号写风格指令（如\"(稍快一点，欢快的语气)…\"）。",
+  "model": {
+    "family": "voxcpm2",
+    "label": "VoxCPM2",
+    "repo": "OpenBMB/VoxCPM2",
+    "file": "",
+    "local": "runtime/models/VoxCPM2"
+  },
+  "languages": [],
+  "devices": ["auto", "cuda", "mps", "cpu", "xpu"],
+  "draw_count": 2,
+  "parameters": [
+    {
+      "key": "cfg_value",
+      "label": "CFG 引导强度",
+      "kind": "float",
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.1,
+      "decimals": 1,
+      "default": 2.0,
+      "hint": "越大越贴近文本描述，过大可能失真",
+      "group": "核心"
+    },
+    {
+      "key": "inference_timesteps",
+      "label": "推理步数",
+      "kind": "int",
+      "min": 1,
+      "max": 50,
+      "step": 1,
+      "default": 10,
+      "hint": "流匹配去噪步数，越大质量越好但更慢",
+      "group": "核心"
+    },
+    {
+      "key": "max_len",
+      "label": "最大生成长度",
+      "kind": "int",
+      "min": 128,
+      "max": 16384,
+      "step": 128,
+      "default": 4096,
+      "hint": "单次生成的 token 上限",
+      "group": "核心"
+    },
+    {
+      "key": "normalize",
+      "label": "文本规范化",
+      "kind": "bool",
+      "default": false,
+      "hint": "打开后对数字、符号等做朗读规范化",
+      "group": "核心"
+    },
+    {
+      "key": "denoise",
+      "label": "参考音频去噪",
+      "kind": "bool",
+      "default": false,
+      "hint": "打开后按需加载去噪模型，先对参考音频去噪",
+      "group": "核心"
+    },
+    {
+      "key": "seed",
+      "label": "随机种子",
+      "kind": "int",
+      "min": -1,
+      "max": 2147483647,
+      "step": 1,
+      "default": -1,
+      "hint": "-1 表示每次随机",
+      "group": "核心"
+    }
+  ]
+}

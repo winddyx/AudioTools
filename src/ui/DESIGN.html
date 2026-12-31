@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AudioTools CPUI 设计原型 · 方案 D</title>
+<style>
+  :root { --preview-bg:#ECECEF; --font:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; --mono:"SF Mono",ui-monospace,Menlo,monospace; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 0 40px; background:var(--preview-bg); color:#3F3F46; font-family:var(--font); font-size:12px; }
+  .preview-bar { width:864px; margin:0 auto 14px; display:flex; align-items:center; gap:10px; }
+  .preview-bar strong { font-size:12px; color:#18181B; font-weight:600; white-space:nowrap; }
+  .preview-bar .hint { color:#71717A; font-size:10px; white-space:nowrap; }
+  .seg { display:inline-flex; background:#E0E0E4; padding:2px; border-radius:7px; gap:2px; }
+  .seg button { border:0; background:transparent; color:#52525B; font:inherit; font-size:10px; padding:4px 7px; border-radius:5px; cursor:pointer; white-space:nowrap; }
+  .seg button.on { background:#FFFFFF; color:#18181B; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .spacer { flex:1; }
+
+  .app {
+    width:864px; height:700px; margin:0 auto; overflow:hidden; border-radius:12px;
+    box-shadow:0 18px 48px rgba(0,0,0,.10),0 0 0 1px rgba(0,0,0,.06);
+    background:#FCFBF9; color:#24211E; font-size:14px; display:flex; flex-direction:column;
+    --accent:#0B7A70; --identity:#2CD4BF; --rule:#E9E6E0; --muted:#8A847C;
+    --panel:#FFFFFF; --panel-border:#E9E6E0; --panel-label:#5C574F;
+  }
+  .app[data-app="qwen3tts"] { --accent:#6D4BD1; --identity:#A68BF9; }
+  .app[data-app="indextts2"] { --accent:#B45309; --identity:#FA913B; }
+  .app[data-app="hymt"] { --accent:#2563C9; --identity:#5FA4F9; }
+  .app[data-app="qwen3asr"] { --accent:#12805B; --identity:#34D399; }
+  .app[data-app="voxcpm"] { --accent:#1C6FB2; --identity:#3B9FE0; }
+  .app[data-app="qwenaudio4"] { --accent:#2454C4; --identity:#5A8DF6; }
+  .app[data-darkconfig="true"] { --panel:#15181F; --panel-border:#272C36; --panel-label:#8B94A3; }
+
+  /* 统一标题栏：左侧 78 px 预留给 macOS 系统窗控，不叠画 */
+  .titlebar { height:32px; flex:none; display:flex; align-items:center; gap:10px; padding:0 40px 0 78px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--identity); flex:none; }
+  .app-title { font-size:13px; font-weight:600; }
+  .app-sub { color:var(--muted); font-size:11px; }
+  .status-pill { display:inline-flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); border:1px solid var(--rule); border-radius:99px; padding:3px 10px; }
+  .status-pill .live { width:6px; height:6px; border-radius:50%; background:#16A34A; }
+  .top-tabs { height:38px; flex:none; display:flex; align-items:stretch; justify-content:flex-start; gap:4px; border-bottom:1px solid var(--rule); padding:0 40px; }
+  .top-tabs button { border:0; background:none; font:inherit; font-size:13px; color:var(--muted); cursor:pointer; position:relative; padding:0 4px; }
+  .top-tabs button.on { color:#24211E; font-weight:600; }
+  .top-tabs button.on::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--accent); }
+
+  .btn { height:34px; padding:0 14px; border-radius:8px; border:1px solid var(--rule); background:#FFFFFF; color:#24211E; font:inherit; font-size:12px; display:inline-flex; align-items:center; gap:6px; }
+  .btn.primary { background:var(--accent); color:#FFFFFF; border-color:transparent; font-weight:600; height:42px; padding:0 28px; font-size:14px; border-radius:10px; }
+  .btn.primary:disabled { opacity:.5; }
+  .link { color:var(--accent); font-weight:500; cursor:pointer; }
+  .quiet-hint { font-size:11px; color:var(--muted); line-height:1.6; }
+
+  /* 生成页：方向 C 单栏向导 */
+  .stage { flex:1; min-height:0; overflow-y:auto; padding:28px 40px; }
+  .col { width:640px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
+  .step { display:flex; flex-direction:column; gap:7px; }
+  .step-head { display:flex; align-items:baseline; gap:10px; }
+  .step-num { font-family:var(--mono); font-size:11px; color:var(--accent); }
+  .step-title { font-size:13px; font-weight:600; }
+  .step-note { font-size:11px; color:var(--muted); margin-left:auto; }
+  .file-line { display:flex; align-items:center; justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--rule); font-size:13px; }
+  .wave-thin { height:22px; }
+  .wave-thin svg { width:100%; height:100%; display:block; }
+  .wave-fallback { font-size:11px; color:var(--muted); padding:4px 0; font-family:var(--mono); }
+  .text-area { font-size:13px; line-height:1.65; color:#3A3631; padding:4px 0 8px; border-bottom:1px solid var(--rule); }
+  .text-area.placeholder { color:var(--muted); }
+  .status-line { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); margin-left:auto; white-space:nowrap; }
+  .status-line .badge { font-size:11px; color:var(--accent); font-weight:600; }
+  .status-line .bar { flex:1; height:3px; background:var(--rule); border-radius:2px; overflow:hidden; }
+  .status-line .bar i { display:block; height:100%; background:var(--identity); }
+  .status-line .err-link { color:#DC2626; font-weight:500; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:260px; }
+  .section-head { display:flex; align-items:baseline; justify-content:space-between; font-size:13px; font-weight:600; }
+  .section-head .note { font-size:11px; font-weight:400; color:var(--muted); }
+  .results { max-height:250px; overflow-y:auto; display:flex; flex-direction:column; }
+  .result { padding:10px 14px; border-bottom:1px solid var(--rule); background:transparent; display:flex; flex-direction:column; gap:6px; cursor:pointer; }
+  .result.selected { background:rgba(11,122,112,.06); }
+  .app[data-app="qwen3tts"] .result.selected { background:rgba(109,75,209,.06); }
+  .app[data-app="indextts2"] .result.selected { background:rgba(180,83,9,.06); }
+  .app[data-app="hymt"] .result.selected { background:rgba(37,99,201,.06); }
+  .app[data-app="qwen3asr"] .result.selected { background:rgba(18,128,91,.06); }
+  .app[data-app="voxcpm"] .result.selected { background:rgba(28,111,178,.06); }
+  .app[data-app="qwenaudio4"] .result.selected { background:rgba(36,84,196,.06); }
+  .result-top { display:flex; align-items:center; gap:10px; font-size:12px; }
+  .result-top .idx { font-family:var(--mono); font-size:11px; color:var(--muted); }
+  .result-top .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .result-top .dur { font-family:var(--mono); font-size:11px; color:var(--muted); }
+  .result-actions { display:flex; gap:14px; font-size:11px; color:var(--muted); }
+  .text-result { padding:12px 14px; border-bottom:1px solid var(--rule); font-size:13px; line-height:1.7; color:#3A3631; white-space:pre-wrap; }
+  .empty { padding:22px 0; text-align:center; color:var(--muted); font-size:12px; border-bottom:1px solid var(--rule); }
+
+  /* 日志页 */
+  .log-page { flex:1; min-height:0; padding:28px 40px; display:flex; flex-direction:column; gap:10px; }
+  .log-head { display:flex; align-items:baseline; gap:10px; }
+  .log-head .t { font-size:13px; font-weight:600; }
+  .log-head .m { font-size:11px; color:var(--muted); }
+  .log-tools { display:flex; align-items:center; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--rule); }
+  .chip { height:24px; padding:0 10px; border-radius:99px; border:1px solid var(--rule); background:#FFFFFF; color:var(--muted); font:inherit; font-size:11px; cursor:pointer; }
+  .chip.on { background:var(--accent); color:#FFFFFF; border-color:transparent; }
+  .log-table { flex:1; min-height:0; background:#FFFFFF; border:1px solid var(--rule); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; }
+  .log-cols { height:30px; flex:none; display:flex; align-items:center; gap:14px; padding:0 14px; border-bottom:1px solid var(--rule); font-family:var(--mono); font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .log-cols .c-lv { width:48px; } .log-cols .c-time { width:74px; }
+  .log-scroll { flex:1; min-height:0; overflow-y:auto; padding:6px 0; }
+  .log-row { display:flex; align-items:center; gap:14px; height:25px; padding:0 14px; font-family:var(--mono); font-size:11px; color:#5C574F; white-space:nowrap; }
+  .log-row:nth-child(even) { background:#FAF9F6; }
+  .log-row .lv { width:48px; flex:none; font-weight:600; }
+  .log-row .lv.INFO { color:#0B7A70; } .log-row .lv.WARN { color:#D97706; } .log-row .lv.ERROR { color:#DC2626; }
+  .log-row .time { width:74px; flex:none; color:var(--muted); }
+  .log-row .msg { flex:1; overflow:hidden; text-overflow:ellipsis; }
+  .log-foot { display:flex; justify-content:space-between; font-family:var(--mono); font-size:10px; color:var(--muted); }
+
+  /* 模型配置页：方向 B 详细配置 + 参数段 JSON 预览 */
+  .config-page { flex:1; min-height:0; display:flex; flex-direction:column; gap:14px; padding:28px 40px; overflow-y:auto; }
+  .config-main { width:100%; max-width:none; border-right:none; padding:0; display:flex; flex-direction:column; gap:10px; overflow:visible; }
+  .mono-label { font-family:var(--mono); font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; display:flex; justify-content:space-between; }
+  .config-main .head { display:flex; align-items:baseline; gap:10px; }
+  .config-main .head .t { font-size:13px; font-weight:600; }
+  .config-main .head .m { font-size:11px; color:var(--muted); }
+  .config-top { display:flex; gap:12px; align-items:flex-end; padding-bottom:10px; border-bottom:1px solid var(--rule); }
+  .config-top .item { width:150px; }
+  .config-top .item .mono-label { margin-bottom:5px; }
+  .config-top .item.wide { width:190px; }
+  .select,.num { height:30px; background:var(--panel); color:var(--panel-label); border:1px solid var(--panel-border); border-radius:6px; display:flex; align-items:center; padding:0 9px; font-size:12px; justify-content:space-between; }
+  .select { cursor:pointer; }
+  .num { font-family:var(--mono); font-size:11px; }
+  .num .step { color:var(--muted); cursor:pointer; padding:0 2px; }
+  .text-input { width:100%; height:26px; background:var(--panel); color:var(--panel-label); border:1px solid var(--panel-border); border-radius:6px; padding:0 8px; font:inherit; font-size:11px; outline:none; }
+  .config-grid { display:grid; gap:10px 14px; }
+  .group { border:1px solid var(--panel-border); border-radius:8px; background:var(--panel); padding:9px 11px; }
+  .group .mono-label { border-bottom:1px solid var(--panel-border); padding-bottom:6px; margin-bottom:7px; }
+  .form { display:flex; flex-direction:column; gap:5px; }
+  .form-row { display:flex; align-items:center; gap:8px; min-height:28px; }
+  .form-row label { width:96px; flex:none; text-align:right; font-size:11px; color:var(--panel-label); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .form-row .ctrl { flex:1; min-width:0; }
+  .form-row .num { height:26px; color:inherit; }
+  .switch { width:30px; height:17px; border-radius:99px; background:#D8D3CA; position:relative; cursor:pointer; }
+  .switch i { position:absolute; top:2px; left:2px; width:13px; height:13px; border-radius:50%; background:#fff; }
+  .switch.on { background:var(--identity); } .switch.on i { left:15px; }
+  .config-note { font-size:11px; color:var(--muted); line-height:1.6; }
+  .config-side { width:100%; min-width:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  .config-side .mono-label { text-transform:none; letter-spacing:0; color:#5C574F; font-size:11px; }
+  .json { height:220px; flex:none; background:#15181F; border:1px solid #272C36; border-radius:8px; padding:12px 14px; font-family:var(--mono); font-size:10.5px; line-height:1.7; color:#9BA5B4; white-space:pre; overflow-y:auto; }
+  .json .k { color:#7DD3FC; } .json .s { color:#6EE7B7; } .json .b { color:var(--identity); }
+  .json-foot { display:flex; flex-direction:column; gap:3px; font-family:var(--mono); font-size:10px; color:var(--muted); }
+
+  .app[data-darkconfig="true"] .config-main { color:#E6E9EF; }
+  .app[data-darkconfig="true"] .config-main .mono-label,
+  .app[data-darkconfig="true"] .config-main .head .m,
+  .app[data-darkconfig="true"] .config-main .form-row label,
+  .app[data-darkconfig="true"] .config-main .config-note { color:#8B94A3; }
+  .app[data-darkconfig="true"] .config-main .head .t { color:#24211E; }
+  .app[data-darkconfig="true"] .config-main .num,
+  .app[data-darkconfig="true"] .config-main .text-input { color:#E6E9EF; }
+  .app[data-darkconfig="true"] .config-main .group .mono-label,
+  .app[data-darkconfig="true"] .config-main .config-top { border-color:#272C36; }
+</style>
+</head>
+<body>
+<div class="preview-bar">
+  <strong>方案 D · 交互原型</strong>
+  <div class="seg" id="appSwitch"></div>
+  <div class="seg" id="stateSwitch"><button data-state="idle" class="on">结果</button><button data-state="running">生成中</button><button data-state="error">失败</button></div>
+  <div class="seg" id="configStyle"><button data-dark="false" class="on">浅配置</button><button data-dark="true">深配置</button></div>
+  <span class="hint">左侧 78 px 为系统窗控避让区；参数可点击</span>
+</div>
+
+<div class="app" id="app" data-app="omnivoice" data-state="idle" data-darkconfig="false">
+  <div class="titlebar">
+    <span class="dot"></span><span class="app-title" id="appTitle">OmniVoice</span>
+    <span class="app-sub" id="appSub">多语言零样本语音克隆</span><span class="spacer"></span>
+    <span class="status-pill" id="runMode"><span class="live"></span>本地运行</span>
+  </div>
+  <div class="top-tabs" id="topTabs"><button data-tab="generate" class="on">生成</button><button data-tab="config">模型配置</button><button data-tab="log">日志</button><div class="status-line" id="statusGlobal"></div></div>
+
+  <div class="stage" id="generatePage">
+    <div class="col" id="generateCol"></div>
+  </div>
+
+  <div class="config-page" id="configPage" style="display:none">
+    <div class="config-main">
+      <div class="head"><span class="t">推理配置</span><span class="m" id="configMeta"></span><span class="spacer"></span><span class="link" id="resetBtn">恢复默认</span></div>
+      <div class="config-top" id="configTop"></div>
+      <div class="config-grid" id="configGrid"></div>
+      <div class="config-note">所有参数通过环境变量覆盖本次推理；未暴露的流水线内部参数见 runtime/config/engine.json。</div>
+    </div>
+    <div class="config-side">
+      <div class="mono-label"><span>推理参数预览 / PARAMS PREVIEW</span><span>只读 · 实时</span></div>
+      <div class="json" id="json"></div>
+      <div class="json-foot"><span id="jsonFootCmd">backend.py --app omnivoice</span><span>仅参数段；运行期字段 ref_audio / text / out_dir / out_name 由任务构造</span></div>
+    </div>
+  </div>
+
+  <div class="log-page" id="logPage" style="display:none">
+    <div class="log-head"><span class="t">运行日志</span><span class="m" id="logMeta"></span></div>
+    <div class="log-tools">
+      <button class="chip on" data-filter="ALL">全部</button>
+      <button class="chip" data-filter="INFO">INFO</button>
+      <button class="chip" data-filter="WARN">WARN</button>
+      <button class="chip" data-filter="ERROR">ERROR</button>
+      <span class="spacer"></span>
+      <button class="chip" id="copyLogBtn">复制日志</button>
+      <button class="chip" id="clearLogBtn">清空</button>
+    </div>
+    <div class="log-table">
+      <div class="log-cols"><span class="c-lv">LEVEL</span><span class="c-time">TIME</span><span>MESSAGE</span></div>
+      <div class="log-scroll" id="logRows"></div>
+    </div>
+    <div class="log-foot"><span id="logCountText"></span><span>stdout NDJSON · 日志与协议输出分离</span></div>
+  </div>
+</div>
+
+<script>
+const APPS = {
+  omnivoice: { title:'OmniVoice', sub:'多语言零样本语音克隆', kind:'clone', op:'clone', devices:['auto','mps','cpu','cuda'], languages:['zh','Auto','en','yue','ja','ko'], draw_count:2,
+    params:[
+      ['num_step','去噪步数','int',32,1,128,1,'核心'],['guidance_scale','引导强度','float',2.0,0,10,0.1,'核心'],['speed','语速','float',1.0,0.5,2,0.05,'核心'],['denoise','去噪','bool',true,null,null,null,'核心'],
+      ['chunk','分段生成','bool',true,null,null,null,'分段'],['sentence_gap','句间静音','float',0.5,0,3,0.1,'分段'],['chunk_duration','分块时长','float',15.0,1,60,1,'分段'],['chunk_threshold','分块阈值','float',30.0,5,300,5,'分段'],
+      ['t_shift','时间偏移','float',0.10,0,1,0.05,'采样与温度'],['layer_penalty_factor','层惩罚系数','float',5.0,0,20,0.5,'采样与温度'],['position_temperature','位置温度','float',5.0,0,10,0.5,'采样与温度'],['class_temperature','类别温度','float',0.0,0,2,0.1,'采样与温度']
+    ]},
+  qwen3tts: { title:'Qwen3TTS', sub:'Qwen3-TTS 零样本语音克隆', kind:'clone', op:'clone', devices:['auto','mps','cpu','cuda'], languages:['zh','Auto','en','ja','ko','yue'], draw_count:2,
+    params:[
+      ['temperature','温度','float',0.9,0,2,0.05,'核心'],['top_p','Top-P','float',1.0,0,1,0.05,'核心'],['top_k','Top-K','int',50,0,100,1,'核心'],['repetition_penalty','重复惩罚','float',1.05,0,2,0.01,'核心'],['do_sample','采样','bool',true,null,null,null,'核心'],['max_new_tokens','最大输出 Token','int',8192,256,8192,256,'核心'],
+      ['subtalker_dosample','子说话人采样','bool',true,null,null,null,'子说话人'],['subtalker_top_k','子说话人 Top-K','int',50,0,100,1,'子说话人'],['subtalker_top_p','子说话人 Top-P','float',1.0,0,1,0.05,'子说话人'],['subtalker_temperature','子说话人温度','float',0.9,0,2,0.05,'子说话人'],
+      ['x_vector_only','仅音色向量','bool',false,null,null,null,'其他'],['seed','随机种子','int',-1,-1,2147483647,1,'其他']
+    ]},
+  indextts2: { title:'IndexTTS2.5', sub:'IndexTTS-2.5 零样本语音克隆', kind:'clone', op:'clone', devices:['auto','mps','cpu','cuda'], languages:['Auto','zh','en'], draw_count:2, emo_audio:true,
+    params:[
+      ['top_k','Top-K','int',30,0,100,1,'核心'],['top_p','Top-P','float',0.8,0,1,0.05,'核心'],['temperature','温度','float',0.8,0,2,0.05,'核心'],['do_sample','采样','bool',true,null,null,null,'核心'],['repetition_penalty','重复惩罚','float',10.0,0,20,0.5,'核心'],['length_penalty','长度惩罚','float',0.0,0,5,0.1,'核心'],['num_beams','束宽','int',3,1,10,1,'核心'],['max_mel_tokens','最大 Mel Token','int',1500,100,3000,100,'核心'],
+      ['interval_silence','段间静音','int',200,0,1000,50,'分段'],['max_text_tokens_per_segment','每段最大 Token','int',120,20,500,10,'分段'],['duration_factor','时长因子','float',1.0,0.5,2,0.05,'分段'],['more_segment_before','前置分段','int',0,0,10,1,'分段'],['text_normalization','文本规范化','bool',true,null,null,null,'分段'],
+      ['use_emo_text','情感文本控制','bool',false,null,null,null,'情感'],['emo_text','情感描述','text','',null,null,null,'情感'],['emo_alpha','情感强度','float',1.0,0,2,0.05,'情感'],
+      ['seed','随机种子','int',-1,-1,2147483647,1,'其他']
+    ]},
+  hymt: { title:'HyMT', sub:'普通话到粤语文案翻译', kind:'translate', op:'translate', devices:['auto','cpu'], languages:[], draw_count:1,
+    params:[
+      ['temperature','温度','float',0.7,0,2,0.05,'核心'],['top_p','Top-P','float',0.6,0,1,0.05,'核心'],['top_k','Top-K','int',20,0,100,1,'核心'],['min_p','Min-P','float',0.05,0,1,0.01,'核心'],['repetition_penalty','重复惩罚','float',1.05,0,2,0.01,'核心'],['max_tokens','最大输出 Token','int',4096,128,8192,128,'核心'],
+      ['chunk_chars','分块字数','int',1500,200,4000,100,'输出'],['seed','随机种子','int',-1,-1,2147483647,1,'输出'],['trad','繁体输出','bool',true,null,null,null,'输出']
+    ]},
+  qwen3asr: { title:'Qwen3ASR', sub:'Qwen3-ASR 语音转写', kind:'asr', op:'transcribe', devices:['auto','mps','cpu','cuda'], languages:['Auto','zh','en','yue','ja','ko'], draw_count:1,
+    params:[
+      ['max_new_tokens','最大输出 Token','int',1024,128,4096,128,'推理'],['max_inference_batch_size','推理批大小','int',32,1,64,1,'推理'],
+      ['context','上下文增强','text','',null,null,null,'上下文']
+    ]},
+  voxcpm: { title:'VoxCPM', sub:'VoxCPM2 零样本语音克隆', kind:'clone', op:'clone', devices:['auto','mps','cpu','cuda'], languages:[], draw_count:2,
+    params:[
+      ['cfg_value','CFG 引导强度','float',2.0,0,10,0.1,'核心'],['inference_timesteps','推理步数','int',10,1,50,1,'核心'],['max_len','最大生成长度','int',4096,128,16384,128,'核心'],['normalize','文本规范化','bool',false,null,null,null,'核心'],['denoise','参考音频去噪','bool',false,null,null,null,'核心'],['seed','随机种子','int',-1,-1,2147483647,1,'核心']
+    ]},
+  qwenaudio4: { title:'QwenAudio4TTS', sub:'Qwen-Audio-4-TTS 云端语音合成', kind:'clone', op:'clone', cloud:true, devices:['auto'], languages:['Auto','zh','zh-yue','zh-sh','zh-sc','zh-ne','zh-cmn-hk','en','ja','ko'], draw_count:1,
+    params:[
+      ['voice','系统音色','text','longanhuan_v4',null,null,null,'音色'],['speaker_timbre','音色控制 ID','text','',null,null,null,'音色'],['speaker_prosody','韵律控制 ID','text','',null,null,null,'音色'],['speech_mode','韵律模式','text','prosody',null,null,null,'音色'],
+      ['duration','目标时长','float',0.0,0,60,0.5,'合成'],['rate','语速','float',1.0,0.5,2,0.05,'合成'],['pitch','音调','float',1.0,0.5,2,0.05,'合成'],['volume','音量','int',50,0,100,1,'合成'],['seed','随机种子','int',0,0,65535,1,'合成'],
+      ['format','音频格式','text','wav',null,null,null,'输出'],['sample_rate','采样率','int',24000,8000,48000,8000,'输出'],['enable_ssml','SSML 标签','bool',false,null,null,null,'输出'],['region','服务地域','text','cn-beijing',null,null,null,'云端']
+    ]}
+};
+const ORDER = ['omnivoice','qwen3tts','indextts2','hymt','qwen3asr','voxcpm','qwenaudio4'];
+const app = document.getElementById('app');
+let currentApp = 'omnivoice', params = {}, logFilter = 'ALL', customLogs = null;
+
+function waveSvg(seed,count,played){
+  let bars=''; const step=100/count;
+  for(let i=0;i<count;i++){
+    const n=Math.abs(Math.sin((i+seed)*1.73)*Math.cos((i+seed)*0.41))*0.8+0.08;
+    const h=Math.round(n*60);
+    const color=i/count<played?'var(--identity)':'#D8D3CA';
+    bars+=`<rect x="${(i*step+0.15).toFixed(2)}%" y="${(50-h/2).toFixed(1)}%" width="${(step*0.5).toFixed(2)}%" height="${h}%" rx="${(step*0.25).toFixed(2)}%" fill="${color}"/>`;
+  }
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${bars}</svg>`;
+}
+function renderWaves(){document.querySelectorAll('.wave-thin[data-seed]').forEach(el=>{el.innerHTML=waveSvg(Number(el.dataset.seed||3),el.classList.contains('mini-wave')?80:130,el.classList.contains('mini-wave')?0.42:0.28);});}
+function fmt(v,dec){return dec!==undefined?v.toFixed(dec):String(v);}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function resetParamsFor(id){
+  params = { device:'auto', language: APPS[id].languages[0] || '', draw_count: APPS[id].draw_count };
+  APPS[id].params.forEach(p=>{ params[p[0]] = p[2]==='text' ? p[3] : p[3]; });
+}
+function groupParams(id){
+  const map = new Map();
+  APPS[id].params.forEach(p=>{ const g=p[7]; if(!map.has(g)) map.set(g,[]); map.get(g).push(p); });
+  return [...map.entries()];
+}
+
+function renderGenerate(){
+  const a = APPS[currentApp], cta = a.kind==='clone'?'生成':a.kind==='asr'?'转写':'翻译';
+  const status = app.dataset.state, badgeText = status==='error'?'失败':status==='running'?'生成中':'就绪';
+  const stageText = status==='error'?'任务异常退出':status==='running'?'阶段 2 / 3 · 合成第 1 次':`模型 ${a.title} · 等待任务`;
+  const elapsed = status==='error'?'11 s':status==='running'?'24 s':'0 s';
+  const progress = status==='running'?'58%':'0%';
+  const errText = status==='error'?'<span class="err-link" id="errLink">生成中断：参考音频过短（0.4 s）</span>':'';
+  let steps='';
+  if(a.cloud){
+    steps = `<div class="step"><div class="step-head"><span class="step-num">01</span><span class="step-title">云端鉴权</span><span class="step-note">千问AI平台 API Key</span></div>
+      <div class="text-area placeholder" style="height:34px;display:flex;align-items:center;">输入 API Key（sk-…）　<span class="link">保存密钥</span></div>
+      <div class="step-note" style="margin-top:6px;">密钥仅保存在 runtime/.local/qwenaudio4.json，不纳入版本管理。</div></div>
+      <div class="step"><div class="step-head"><span class="step-num">02</span><span class="step-title">音色与参考音频（可选）</span><span class="step-note">留空则使用系统音色</span></div>
+      <div class="step-note" style="margin-bottom:8px;">当前系统音色：${esc(params.voice||'longanhuan_v4')}；语言与韵律参数在模型配置中调整。</div>
+      <div class="file-line"><span class="quiet-hint">未选择（使用系统音色）</span><span class="link">选择参考音频…</span></div></div>
+      <div class="step"><div class="step-head"><span class="step-num">03</span><span class="step-title">待合成文本</span><span class="step-note">notes.txt　<span class="link">载入文本</span></span></div>
+      <div class="text-area">清晨的阳光透过窗户洒在书桌上，咖啡的香气慢慢弥漫开来。她合上笔记本，静静听了一会儿楼下的街道声，然后开始写下今天的计划。</div></div>`;
+  } else if(a.kind==='clone'){
+    steps = `<div class="step"><div class="step-head"><span class="step-num">01</span><span class="step-title">参考音频</span><span class="step-note">选择或拖入 WAV</span></div>
+      <div class="file-line"><span>sample_ref_female.wav</span><span><span class="quiet-hint">4.8 秒</span>　<span class="link">更换</span></span></div>
+      <div class="wave-thin" data-seed="3"></div></div>
+      <div class="step"><div class="step-head"><span class="step-num">02</span><span class="step-title">参考文本</span><span class="step-note">留空则自动转写</span></div>
+      <div class="text-area placeholder">今天天气不错，我们一起去公园散步吧。</div></div>
+      ${a.emo_audio?`<div class="step"><div class="step-head"><span class="step-num">03</span><span class="step-title">情感参考音频（可选）</span><span class="step-note">默认使用参考音频自身情感</span></div>
+      <div class="file-line"><span class="quiet-hint">未选择</span><span class="link">选择 WAV…</span></div></div>`:''}
+      <div class="step"><div class="step-head"><span class="step-num">0${a.emo_audio?4:3}</span><span class="step-title">待合成文本</span><span class="step-note">notes.txt　<span class="link">载入文本</span></span></div>
+      <div class="text-area">清晨的阳光透过窗户洒在书桌上，咖啡的香气慢慢弥漫开来。她合上笔记本，静静听了一会儿楼下的街道声，然后开始写下今天的计划。</div></div>`;
+  } else if(a.kind==='asr'){
+    steps = `<div class="step"><div class="step-head"><span class="step-num">01</span><span class="step-title">待转写音频</span><span class="step-note">选择或拖入 WAV</span></div>
+      <div class="file-line"><span>interview_01.wav</span><span><span class="quiet-hint">32.6 秒</span>　<span class="link">更换</span></span></div>
+      <div class="wave-thin" data-seed="7"></div></div>
+      <div class="step"><div class="step-head"><span class="step-num">02</span><span class="step-title">识别语言</span><span class="step-note">在模型配置中切换</span></div>
+      <div class="text-area placeholder">${esc(params.language||'Auto')} · 留 Auto 时自动识别</div></div>
+      <div class="step"><div class="step-head"><span class="step-num">03</span><span class="step-title">上下文增强（可选）</span><span class="step-note">在模型配置中填写</span></div>
+      <div class="text-area placeholder">${esc(params.context||'输入专有名词或术语，提高识别准确率')}</div></div>`;
+  } else {
+    steps = `<div class="step"><div class="step-head"><span class="step-num">01</span><span class="step-title">普通话文案</span><span class="step-note">notes.txt　<span class="link">载入文本</span></span></div>
+      <div class="text-area">清晨的阳光透过窗户洒在书桌上，咖啡的香气慢慢弥漫开来。她合上笔记本，静静听了一会儿楼下的街道声，然后开始写下今天的计划。</div></div>
+      <div class="step"><div class="step-head"><span class="step-num">02</span><span class="step-title">翻译提示词</span><span class="step-note">默认读取 config/hymt2_prompt.txt</span></div>
+      <div class="text-area placeholder">按粤语口播习惯调整用词与语气，保留原意。</div></div>`;
+  }
+  let results='';
+  if(status==='error'){
+    results='<div class="empty">暂无结果，调整参数后可重新生成</div>';
+  } else if(a.kind==='clone'){
+    const rows = status==='running' ? 1 : Math.min(params.draw_count,8);
+    results = Array.from({length:rows},(_,i)=>`<div class="result" data-result="${i}"><div class="result-top"><span class="idx">${String(i+1).padStart(2,'0')}</span><span class="name">${currentApp}.17671832${i===0?'01':'15'}.wav</span><span class="dur">${i===0?'8.4':'8.1'} 秒</span></div><div class="wave-thin mini-wave" data-seed="${11+i*18}"></div><div class="result-actions"><span>播放</span><span>停止</span><span>Finder</span><span>另存为…</span></div></div>`).join('')
+      + (status==='running'?'<div class="empty">下一次生成中，结果完成后出现在这里</div>':'');
+  } else {
+    const text = a.kind==='asr' ? '清晨的阳光透过窗户洒在书桌上，咖啡的香气慢慢弥漫开来。' : '朝早嘅陽光透過窗戶灑喺書枱上，咖啡嘅香氣慢慢瀰漫開嚟。';
+    results = `<div class="result" data-result="0"><div class="result-top"><span class="idx">01</span><span class="name">${a.kind==='asr'?'转写结果':'粤语译文'}</span><span class="dur">${esc(elapsed)}</span></div><div class="text-result">${text}</div><div class="result-actions"><span>复制</span></div></div>`;
+  }
+  document.getElementById('statusGlobal').innerHTML = `<div class="status-line"><span class="badge">${badgeText}</span><span>${esc(stageText)}</span>${errText}<span class="bar"><i style="width:${progress}"></i></span><span>${elapsed}</span></div>`;
+  document.getElementById('generateCol').innerHTML = steps
+    + `<div style="display:flex;align-items:center;gap:16px"><button class="btn primary" id="cta" ${status==='running'?'disabled':''}>${status==='running'?cta+'中…':cta}</button><span class="quiet-hint" id="configSummary"></span></div>
+       <div class="section-head"><span>${a.kind==='clone'?'生成结果':a.kind==='asr'?'转写结果':'粤语译文'}</span><span class="note" id="resultHint">${status==='error'?'上次任务未完成':status==='running'?'任务进行中':'结果 · 修改自动保存'}</span></div>
+       <div class="results" id="results">${results}</div>`;
+  const errLink = document.getElementById('errLink');
+  if(errLink) errLink.onclick = ()=>switchTab('log');
+  document.querySelectorAll('#results .result').forEach(r=>r.onclick=()=>{
+    document.querySelectorAll('#results .result').forEach(x=>x.classList.remove('selected'));
+    r.classList.add('selected');
+  });
+  renderWaves(); updateSummary();
+}
+function updateSummary(){
+  const a=APPS[currentApp];
+  const lang = a.languages.length ? ` · ${params.language}` : '';
+  const el=document.getElementById('configSummary');
+  if(el) el.textContent = `${a.title} · ${params.device}${lang} · 抽卡 ${params.draw_count}`;
+}
+
+function renderConfig(){
+  const a=APPS[currentApp];
+  document.getElementById('configMeta').textContent=`模型 ${a.title} · runtime/config/apps/${currentApp}.json · 修改自动保存`;
+  document.getElementById('configTop').innerHTML = `
+    <div class="item"><div class="mono-label">DEVICE</div><div class="select" data-select="device">${esc(params.device)}</div></div>
+    ${a.languages.length?`<div class="item"><div class="mono-label">LANGUAGE</div><div class="select" data-select="language">${esc(params.language)}</div></div>`:''}
+    <div class="item wide"><div class="mono-label">DRAW COUNT</div><div class="num" data-top="draw_count"><span class="val">${params.draw_count}</span><span class="step">− +</span></div></div>`;
+  const groups = groupParams(currentApp);
+  document.getElementById('configGrid').style.gridTemplateColumns = `repeat(${Math.min(3,groups.length)},minmax(0,1fr))`;
+  document.getElementById('configGrid').innerHTML = groups.map(([g,items])=>`<div class="group"><div class="mono-label"><span>${esc(g.toUpperCase())}</span><span>${esc(g)}</span></div><div class="form">${items.map(p=>{
+    const [key,label,kind,def,min,max,step]=p, v=params[key];
+    if(kind==='bool') return `<div class="form-row"><label>${esc(label)}</label><div class="ctrl"><div class="switch ${v?'on':''}" data-key="${key}"><i></i></div></div></div>`;
+    if(kind==='text') return `<div class="form-row"><label>${esc(label)}</label><div class="ctrl"><input class="text-input" data-key="${key}" data-text="1" value="${esc(v)}" placeholder="留空使用引擎默认"></div></div>`;
+    const dec = String(step).includes('.') ? String(step).split('.')[1].length : 0;
+    return `<div class="form-row"><label>${esc(label)}</label><div class="ctrl num" data-key="${key}" data-step="${step}" data-min="${min}" data-max="${max}" data-dec="${dec}"><span class="val">${fmt(v,dec)}</span><span class="step">− +</span></div></div>`;
+  }).join('')}</div></div>`).join('');
+  document.getElementById('jsonFootCmd').textContent=`backend.py --app ${currentApp}`;
+  renderJson();
+}
+function renderJson(){
+  const a=APPS[currentApp];
+  const lines=['{',`  <span class="k">"op"</span>: <span class="s">"${a.op}"</span>,`,'  <span class="k">"params"</span>: {'];
+  for(const p of a.params){
+    const [key,,,kind,,,step]=p, v=params[key];
+    const val = kind==='bool' ? `<span class="b">${v}</span>` : (kind==='text' ? `<span class="s">"${esc(v)}"</span>` : (String(step).includes('.') ? Number(v).toFixed(String(step).split('.')[1].length) : v));
+    lines.push(`    <span class="k">"${key}"</span>: ${val},`);
+  }
+  lines[lines.length-1]=lines[lines.length-1].replace(/,$/,'');
+  lines.push('  }','}');
+  document.getElementById('json').innerHTML=lines.join('\n');
+  document.getElementById('appTitle').textContent=a.title;
+  document.getElementById('appSub').textContent=a.sub;
+  updateSummary();
+}
+
+const LOG_DATA = {
+  idle:[
+    ['17:32:03','INFO','backend.py --app omnivoice · worker start (pid 48219)'],
+    ['17:32:04','INFO','detect python: runtime/.venv-omnivoice/bin/python · root: <工程目录>'],
+    ['17:32:04','INFO','setup project tmp: runtime/.tmp/jobs/1767183120-48219'],
+    ['17:32:06','INFO','load model k2-fsa/OmniVoice (device=mps, local=runtime/models/OmniVoice)'],
+    ['17:32:08','INFO','SenseVoiceSmall 参考文本转写完成：今天天气不错，我们一起去公园散步吧。'],
+    ['17:32:08','WARN','参考音频采样率 48 kHz，重采样至 16 kHz 单声道'],
+    ['17:32:11','INFO','生成第 1 / 2 次：omnivoice.1767183201.wav（8.4 秒）'],
+    ['17:32:18','INFO','生成第 2 / 2 次：omnivoice.1767183215.wav（8.1 秒）'],
+    ['17:32:25','INFO','done · 2 个产物写入 runtime/.tmp/jobs，worker 退出 (code 0)']
+  ],
+  running:[
+    ['17:32:03','INFO','backend.py --app omnivoice · worker start (pid 48219)'],
+    ['17:32:04','INFO','detect python: runtime/.venv-omnivoice/bin/python · root: <工程目录>'],
+    ['17:32:06','INFO','load model k2-fsa/OmniVoice (device=mps, local=runtime/models/OmniVoice)'],
+    ['17:32:08','INFO','SenseVoiceSmall 参考文本转写完成'],
+    ['17:32:08','WARN','参考音频采样率 48 kHz，重采样至 16 kHz 单声道'],
+    ['17:32:11','INFO','生成第 1 / 2 次：omnivoice.1767183201.wav（8.4 秒）'],
+    ['17:32:26','INFO','开始第 2 / 2 次生成 · num_step=32, guidance_scale=2.0'],
+    ['17:32:27','INFO','分段生成：句间静音 0.5 s，分块阈值 30.0 s']
+  ],
+  error:[
+    ['17:32:03','INFO','backend.py --app omnivoice · worker start (pid 48219)'],
+    ['17:32:04','INFO','detect python: runtime/.venv-omnivoice/bin/python · root: <工程目录>'],
+    ['17:32:06','INFO','load model k2-fsa/OmniVoice (device=mps, local=runtime/models/OmniVoice)'],
+    ['17:32:08','WARN','参考音频采样率 48 kHz，重采样至 16 kHz 单声道'],
+    ['17:32:15','ERROR','生成中断：参考音频过短（0.4 s），无法提取音色特征'],
+    ['17:32:15','ERROR','traceback: src/omnivoice_tts.py:184 in extract_speaker_embedding'],
+    ['17:32:15','INFO','worker 退出 (code 1) · 已清理本次作业目录']
+  ]
+};
+function currentLogs(){return customLogs !== null ? customLogs : (LOG_DATA[app.dataset.state]||[]);}
+function renderLogRows(){
+  const all = currentLogs();
+  const rows = all.filter(r=>logFilter==='ALL'||r[1]===logFilter);
+  document.getElementById('logRows').innerHTML = rows.length ? rows.map(r=>
+    `<div class="log-row"><span class="lv ${r[1]}">${r[1]}</span><span class="time">${r[0]}</span><span class="msg">${esc(r[2])}</span></div>`).join('')
+    : '<div class="empty">当前筛选下无日志</div>';
+  document.getElementById('logCountText').textContent=`显示 ${rows.length} 条 / 共 ${all.length} 条 · 最多保留 500 条`;
+  const badge=document.querySelector('.status-line .badge'), time=document.querySelector('.status-line span:last-child');
+  document.getElementById('logMeta').textContent=`${APPS[currentApp].title} · ${badge?badge.textContent:'就绪'} · ${time?time.textContent:'0 s'} · 自动滚动`;
+}
+
+function switchTab(name){
+  document.querySelectorAll('#topTabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===name));
+  document.getElementById('generatePage').style.display=name==='generate'?'block':'none';
+  document.getElementById('configPage').style.display=name==='config'?'flex':'none';
+  document.getElementById('logPage').style.display=name==='log'?'flex':'none';
+  resetConfirm();
+}
+function resetConfirm(){
+  const r=document.getElementById('resetBtn'), c=document.getElementById('clearLogBtn');
+  r.textContent='恢复默认'; r.dataset.armed='';
+  c.textContent='清空'; c.dataset.armed='';
+}
+
+// 顶部预览条
+document.getElementById('appSwitch').innerHTML = ORDER.map(id=>`<button data-app="${id}" ${id===currentApp?'class="on"':''}>${APPS[id].title}</button>`).join('');
+document.querySelectorAll('#appSwitch button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#appSwitch button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); currentApp=b.dataset.app; customLogs=null;
+  app.dataset.app=currentApp; resetParamsFor(currentApp);
+  document.querySelector('#runMode').innerHTML='<span class="live"></span>'+(APPS[currentApp].cloud?'云端 API':'本地运行');
+  renderGenerate(); renderConfig(); renderLogRows(); resetConfirm();
+});
+document.querySelectorAll('#stateSwitch button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#stateSwitch button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); app.dataset.state=b.dataset.state; customLogs=null;
+  renderGenerate(); renderLogRows();
+});
+document.querySelectorAll('#configStyle button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#configStyle button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); app.dataset.darkconfig=b.dataset.dark;
+});
+document.querySelectorAll('#topTabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+
+// 配置交互（事件委托）
+document.getElementById('configPage').addEventListener('click',e=>{
+  const sel=e.target.closest('[data-select]');
+  if(sel){
+    const k=sel.dataset.select, list=APPS[currentApp][k==='device'?'devices':'languages'];
+    params[k]=list[(list.indexOf(params[k])+1)%list.length]; sel.textContent=params[k]; renderJson(); return;
+  }
+  const top=e.target.closest('[data-top]');
+  if(top){
+    const k=top.dataset.top, dir=e.target.classList.contains('step')?(e.target.textContent.includes('−')?-1:1):1;
+    params[k]=Math.max(1,Math.min(8,params[k]+dir)); top.querySelector('.val').textContent=params[k]; renderJson(); return;
+  }
+  const sw=e.target.closest('.switch[data-key]');
+  if(sw){const k=sw.dataset.key; params[k]=!params[k]; sw.classList.toggle('on',params[k]); renderJson(); return;}
+  const num=e.target.closest('.num[data-key]');
+  if(num){
+    const k=num.dataset.key, step=Number(num.dataset.step), min=Number(num.dataset.min), max=Number(num.dataset.max), dec=Number(num.dataset.dec||0);
+    const dir=e.target.classList.contains('step')?(e.target.textContent.includes('−')?-1:1):1;
+    let next=Number((Number(params[k])+dir*step).toFixed(4));
+    next=Math.max(min,Math.min(max,next));
+    params[k]=dec?Number(next.toFixed(dec)):Math.round(next);
+    num.querySelector('.val').textContent=fmt(params[k],dec); renderJson();
+  }
+});
+document.getElementById('configPage').addEventListener('input',e=>{
+  const inp=e.target.closest('input[data-text]');
+  if(inp){params[inp.dataset.key]=inp.value; renderJson();}
+});
+document.getElementById('resetBtn').onclick=e=>{
+  if(e.target.dataset.armed!=='1'){e.target.textContent='确认恢复？';e.target.dataset.armed='1';return;}
+  resetParamsFor(currentApp); renderGenerate(); renderConfig(); renderLogRows(); resetConfirm();
+};
+
+// 日志页交互
+document.querySelectorAll('.log-tools .chip[data-filter]').forEach(c=>c.onclick=()=>{
+  document.querySelectorAll('.log-tools .chip[data-filter]').forEach(x=>x.classList.remove('on'));
+  c.classList.add('on'); logFilter=c.dataset.filter; renderLogRows();
+});
+document.getElementById('copyLogBtn').onclick=e=>{
+  const text=currentLogs().map(r=>`${r[0]} ${r[1]} ${r[2]}`).join('\n');
+  navigator.clipboard?.writeText(text).catch(()=>{});
+  e.target.textContent='已复制'; setTimeout(()=>e.target.textContent='复制日志',1200);
+};
+document.getElementById('clearLogBtn').onclick=e=>{
+  if(e.target.dataset.armed!=='1'){e.target.textContent='确认清空？';e.target.dataset.armed='1';return;}
+  customLogs=[]; renderLogRows(); resetConfirm();
+};
+
+resetParamsFor(currentApp);
+renderGenerate(); renderConfig(); renderLogRows();
+</script>
+</body>
+</html>

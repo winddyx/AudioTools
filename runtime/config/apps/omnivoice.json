@@ -1,0 +1,148 @@
+{
+  "id": "omnivoice",
+  "title": "OmniVoice",
+  "subtitle": "多语言零样本语音克隆",
+  "kind": "clone",
+  "description": "参考音频与文本交给 OmniVoice，用参考音色朗读目标文本，支持 600 多种语言。",
+  "model": {
+    "family": "omnivoice",
+    "label": "OmniVoice",
+    "repo": "k2-fsa/OmniVoice",
+    "file": "",
+    "local": "runtime/models/OmniVoice"
+  },
+  "languages": ["Auto", "zh", "en", "yue", "ja", "ko"],
+  "devices": ["auto", "cuda", "mps", "cpu", "xpu"],
+  "draw_count": 2,
+  "parameters": [
+    {
+      "key": "num_step",
+      "label": "去噪步数",
+      "kind": "int",
+      "min": 1,
+      "max": 128,
+      "step": 1,
+      "default": 32,
+      "hint": "官方基准 32，调高质量更好但更慢",
+      "group": "核心"
+    },
+    {
+      "key": "guidance_scale",
+      "label": "引导强度",
+      "kind": "float",
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.1,
+      "decimals": 1,
+      "default": 2.0,
+      "group": "核心"
+    },
+    {
+      "key": "sentence_gap",
+      "label": "句间静音",
+      "kind": "float",
+      "min": 0.0,
+      "max": 3.0,
+      "step": 0.1,
+      "decimals": 1,
+      "default": 0.5,
+      "hint": "多句文本句间插入的静音秒数",
+      "group": "分段"
+    },
+    {
+      "key": "speed",
+      "label": "语速",
+      "kind": "float",
+      "min": 0.5,
+      "max": 2.0,
+      "step": 0.05,
+      "decimals": 2,
+      "default": 1.0,
+      "group": "核心"
+    },
+    {
+      "key": "t_shift",
+      "label": "时间偏移",
+      "kind": "float",
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05,
+      "decimals": 2,
+      "default": 0.1,
+      "group": "采样与温度"
+    },
+    {
+      "key": "layer_penalty_factor",
+      "label": "层惩罚系数",
+      "kind": "float",
+      "min": 0.0,
+      "max": 20.0,
+      "step": 0.5,
+      "decimals": 1,
+      "default": 5.0,
+      "group": "采样与温度"
+    },
+    {
+      "key": "position_temperature",
+      "label": "位置温度",
+      "kind": "float",
+      "min": 0.0,
+      "max": 10.0,
+      "step": 0.5,
+      "decimals": 1,
+      "default": 5.0,
+      "group": "采样与温度"
+    },
+    {
+      "key": "class_temperature",
+      "label": "类别温度",
+      "kind": "float",
+      "min": 0.0,
+      "max": 2.0,
+      "step": 0.1,
+      "decimals": 1,
+      "default": 0.0,
+      "hint": "0 表示关闭",
+      "group": "采样与温度"
+    },
+    {
+      "key": "denoise",
+      "label": "去噪",
+      "kind": "bool",
+      "default": true,
+      "group": "核心"
+    },
+    {
+      "key": "chunk",
+      "label": "分段生成",
+      "kind": "bool",
+      "default": true,
+      "hint": "打开时多句按句拆分逐句合成；关闭时整段单次生成",
+      "group": "分段"
+    },
+    {
+      "key": "chunk_duration",
+      "label": "分块时长",
+      "kind": "float",
+      "min": 1.0,
+      "max": 60.0,
+      "step": 1.0,
+      "decimals": 1,
+      "default": 15.0,
+      "hint": "官方长文本分块的目标时长（秒），分段生成关闭时生效",
+      "group": "分段"
+    },
+    {
+      "key": "chunk_threshold",
+      "label": "分块阈值",
+      "kind": "float",
+      "min": 5.0,
+      "max": 300.0,
+      "step": 5.0,
+      "decimals": 1,
+      "default": 30.0,
+      "hint": "预估时长超过该阈值（秒）才分块，分段生成关闭时生效",
+      "group": "分段"
+    }
+  ]
+}

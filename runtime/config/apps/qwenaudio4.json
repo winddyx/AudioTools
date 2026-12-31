@@ -1,0 +1,164 @@
+{
+  "cloud": true,
+  "default_device": "auto",
+  "default_language": "zh-yue",
+  "description": "调用千问AI平台 qwen-audio-4-tts 云端语音合成：可用系统音色直接合成，也可选择参考音频创建复刻音色；支持音色与韵律解耦、方言与重音标签。",
+  "devices": [
+    "auto"
+  ],
+  "draw_count": 1,
+  "id": "qwenaudio4",
+  "kind": "clone",
+  "languages": [
+    "Auto",
+    "zh",
+    "zh-yue",
+    "zh-sh",
+    "zh-sc",
+    "zh-ne",
+    "zh-cmn-hk",
+    "en",
+    "ja",
+    "ko",
+    "ru",
+    "fr",
+    "de",
+    "es",
+    "th",
+    "vi",
+    "id",
+    "ar"
+  ],
+  "model": {
+    "family": "qwen_audio_4_tts",
+    "file": "",
+    "label": "Qwen-Audio-4-TTS",
+    "local": "",
+    "repo": "qwen-audio-4-tts"
+  },
+  "parameters": [
+    {
+      "default": "longanhuan_v4",
+      "group": "音色",
+      "hint": "qwen-audio-4-tts 音色 ID，如 longanhuan_v4 / longanlingxin_v4；选择参考音频时改用复刻音色",
+      "key": "voice",
+      "kind": "text",
+      "label": "系统音色"
+    },
+    {
+      "default": "",
+      "group": "音色",
+      "hint": "复刻音色 ID，控制声音特征；留空沿用 voice",
+      "key": "speaker_timbre",
+      "kind": "text",
+      "label": "音色控制 ID"
+    },
+    {
+      "default": "",
+      "group": "音色",
+      "hint": "复刻音色 ID，控制说话风格与节奏；留空沿用 voice",
+      "key": "speaker_prosody",
+      "kind": "text",
+      "label": "韵律控制 ID"
+    },
+    {
+      "default": "prosody",
+      "group": "音色",
+      "hint": "prosody（默认）或 similarity（相似度优先，仅复刻音色）",
+      "key": "speech_mode",
+      "kind": "text",
+      "label": "韵律模式"
+    },
+    {
+      "decimals": 1,
+      "default": 0.0,
+      "group": "合成",
+      "hint": "秒；0 表示不指定，建议设为自然朗读时长的 0.5～2 倍",
+      "key": "duration",
+      "kind": "float",
+      "label": "目标时长",
+      "max": 60.0,
+      "min": 0.0,
+      "step": 0.5
+    },
+    {
+      "decimals": 2,
+      "default": 1.0,
+      "group": "合成",
+      "key": "rate",
+      "kind": "float",
+      "label": "语速",
+      "max": 2.0,
+      "min": 0.5,
+      "step": 0.05
+    },
+    {
+      "decimals": 2,
+      "default": 1.0,
+      "group": "合成",
+      "key": "pitch",
+      "kind": "float",
+      "label": "音调",
+      "max": 2.0,
+      "min": 0.5,
+      "step": 0.05
+    },
+    {
+      "default": 50,
+      "group": "合成",
+      "key": "volume",
+      "kind": "int",
+      "label": "音量",
+      "max": 100,
+      "min": 0,
+      "step": 1
+    },
+    {
+      "default": 0,
+      "group": "合成",
+      "hint": "0 表示不指定",
+      "key": "seed",
+      "kind": "int",
+      "label": "随机种子",
+      "max": 65535,
+      "min": 0,
+      "step": 1
+    },
+    {
+      "default": "wav",
+      "group": "输出",
+      "hint": "wav / mp3 / pcm / opus",
+      "key": "format",
+      "kind": "text",
+      "label": "音频格式"
+    },
+    {
+      "default": 24000,
+      "group": "输出",
+      "key": "sample_rate",
+      "kind": "int",
+      "label": "采样率",
+      "max": 48000,
+      "min": 8000,
+      "step": 8000
+    },
+    {
+      "default": false,
+      "group": "输出",
+      "hint": "支持 <strong> 重音标签，打开后长文本不再分句发送",
+      "key": "enable_ssml",
+      "kind": "bool",
+      "label": "SSML 标签"
+    },
+    {
+      "default": "cn-beijing",
+      "group": "云端",
+      "hint": "cn-beijing（中国内地）或 ap-southeast-1（新加坡）；API Key 需匹配地域",
+      "key": "region",
+      "kind": "text",
+      "label": "服务地域"
+    }
+  ],
+  "subtitle": "Qwen-Audio-4-TTS 云端语音合成",
+  "title": "QwenAudio4TTS"
+}

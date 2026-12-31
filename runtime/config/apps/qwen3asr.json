@@ -1,0 +1,80 @@
+{
+  "id": "qwen3asr",
+  "title": "Qwen3ASR",
+  "subtitle": "Qwen3-ASR 语音转写",
+  "kind": "asr",
+  "description": "用官方 Qwen3-ASR-1.7B 转写音频，支持自动语言识别、上下文增强与多语种。",
+  "model": {
+    "family": "qwen3_asr",
+    "label": "Qwen3-ASR-1.7B",
+    "repo": "Qwen/Qwen3-ASR-1.7B",
+    "file": "",
+    "local": "runtime/models/Qwen3-ASR-1.7B"
+  },
+  "languages": [
+    "Auto",
+    "zh",
+    "en",
+    "yue",
+    "ja",
+    "ko",
+    "ru",
+    "fr",
+    "de",
+    "es",
+    "pt",
+    "ar",
+    "id",
+    "it",
+    "th",
+    "vi",
+    "tr",
+    "hi",
+    "ms",
+    "nl",
+    "sv",
+    "da",
+    "fi",
+    "pl",
+    "cs",
+    "fil",
+    "fa",
+    "el",
+    "hu",
+    "mk",
+    "ro"
+  ],
+  "devices": ["auto", "cuda", "mps", "cpu", "xpu"],
+  "draw_count": 1,
+  "parameters": [
+    {
+      "key": "max_new_tokens",
+      "label": "最大输出 Token",
+      "kind": "int",
+      "min": 128,
+      "max": 4096,
+      "step": 128,
+      "default": 1024,
+      "group": "推理"
+    },
+    {
+      "key": "context",
+      "label": "上下文增强",
+      "kind": "text",
+      "default": "",
+      "hint": "输入专有名词或术语，提高识别准确率",
+      "group": "上下文"
+    },
+    {
+      "key": "max_inference_batch_size",
+      "label": "推理批大小",
+      "kind": "int",
+      "min": 1,
+      "max": 64,
+      "step": 1,
+      "default": 32,
+      "hint": "长音频分块推理的批大小，调小可避免显存不足",
+      "group": "推理"
+    }
+  ]
+}

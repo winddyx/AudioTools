@@ -1,0 +1,25 @@
+{
+  "chunk": {
+    "size": 160,
+    "mode": ""
+  },
+  "audiocpp": {
+    "repo": "https://github.com/0xShug0/audio.cpp.git",
+    "ref": "main",
+    "bin": "",
+    "src": "",
+    "build_args": "",
+    "debug": false
+  },
+  "asr": {
+    "repo": "iic/SenseVoiceSmall",
+    "local": ""
+  },
+  "llama": {
+    "repo": "https://github.com/ggml-org/llama.cpp.git",
+    "ref": "master",
+    "cli": "",
+    "build_args": "",
+    "debug": false
+  }
+}
